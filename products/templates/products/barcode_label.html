@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+  body { font-family: Arial; font-size: 10px; }
+  .label { width: 60mm; padding: 6px; border: 1px dashed #aaa; margin-bottom: 8px; }
+  .name { font-weight: bold; }
+  .price { font-size: 13px; margin-top: 4px; }
+</style>
+</head>
+<body>
+  {% for p in products %}
+  <div class="label">
+    <div class="name">{{ p.name }} ({{ p.brand.name }})</div>
+    <div>SKU: {{ p.sku }}</div>
+    <div class="price">Rs. {{ p.price }}</div>
+    <img src="data:image/png;base64,{{ p.barcode_base64 }}" style="width:100%"/>
+  </div>
+  {% endfor %}
+</body>
+</html>

@@ -1,0 +1,157 @@
+{% extends "admin/change_form.html" %}
+{% load i18n %}
+
+{% block extrahead %}
+{{ block.super }}
+<script>
+window.AQUA_PRODUCTS = {{ all_products_json|safe }};
+</script>
+{% endblock %}
+
+{% block admin_change_form_document_ready %}
+{{ block.super }}
+<script>
+(function() {
+  const PRODUCTS = {};
+  (window.AQUA_PRODUCTS || []).forEach(p => { PRODUCTS[p.id] = p; });
+
+  function findRowInput(row, nameSuffix) {
+    return row.querySelector('input[name$="' + nameSuffix + '"], select[name$="' + nameSuffix + '"]');
+  }
+
+  function fillFromProduct(row) {
+    const productSelect = findRowInput(row, '-product');
+    if (!productSelect || !productSelect.value) return;
+    const p = PRODUCTS[productSelect.value];
+    if (!p) return;
+
+    const priceField = findRowInput(row, '-unit_price');
+    const taxField = findRowInput(row, '-tax_rate');
+    const warrantyField = findRowInput(row, '-warranty_months');
+    const warrantyTypeField = findRowInput(row, '-warranty_type');
+    const serialField = findRowInput(row, '-serial_number');
+    const serialCheck = findRowInput(row, '-is_serialized');
+
+    if (priceField) priceField.value = p.price;
+    if (taxField) taxField.value = p.tax_rate;
+
+    if (p.is_service) {
+      if (warrantyField) warrantyField.value = 0;
+      if (warrantyTypeField) warrantyTypeField.value = "";
+      if (serialCheck) serialCheck.checked = false;
+      if (serialField) {
+        serialField.value = "";
+        serialField.style.backgroundColor = "";
+        serialField.placeholder = "(not required for services)";
+      }
+    } else {
+      if (warrantyField) warrantyField.value = p.warranty_months;
+      if (warrantyTypeField) warrantyTypeField.value = p.warranty_type;
+      if (serialCheck) serialCheck.checked = p.is_serialized;
+      if (serialField) {
+        serialField.style.backgroundColor = p.is_serialized ? "#fffbea" : "";
+        serialField.placeholder = p.is_serialized ? "Scan or type serial" : "(not serialized)";
+      }
+    }
+
+    recalcRow(row);
+    recalcInvoice();
+  }
+
+  function recalcRow(row) {
+    const qty = parseFloat((findRowInput(row, '-quantity') || {}).value) || 0;
+    const price = parseFloat((findRowInput(row, '-unit_price') || {}).value) || 0;
+    const discount = parseFloat((findRowInput(row, '-discount_amount') || {}).value) || 0;
+    const taxRate = parseFloat((findRowInput(row, '-tax_rate') || {}).value) || 0;
+
+    const sub = qty * price - discount;
+    const tax = sub * (taxRate / 100);
+    const total = sub + tax;
+
+    const totalField = findRowInput(row, '-line_total');
+    if (totalField) totalField.value = total.toFixed(2);
+
+    const totalDisplay = row.querySelector('.field-line_total .readonly');
+    if (totalDisplay) totalDisplay.textContent = total.toFixed(2);
+  }
+
+  function recalcInvoice() {
+    let subtotal = 0, taxTotal = 0;
+    document.querySelectorAll('tr.dynamic-lines, tr.form-row').forEach(row => {
+      if (row.classList.contains('empty-form')) return;
+      if (!row.querySelector('input[name$="-quantity"]')) return;
+      const qty = parseFloat((findRowInput(row, '-quantity') || {}).value) || 0;
+      const price = parseFloat((findRowInput(row, '-unit_price') || {}).value) || 0;
+      const discount = parseFloat((findRowInput(row, '-discount_amount') || {}).value) || 0;
+      const taxRate = parseFloat((findRowInput(row, '-tax_rate') || {}).value) || 0;
+      const sub = qty * price - discount;
+      subtotal += sub;
+      taxTotal += sub * (taxRate / 100);
+    });
+
+    const invDiscount = parseFloat((document.getElementById('id_discount_amount') || {}).value) || 0;
+    const paid = parseFloat((document.getElementById('id_paid_amount') || {}).value) || 0;
+    const total = subtotal + taxTotal - invDiscount;
+
+    const subField = document.getElementById('id_subtotal');
+    const taxField = document.getElementById('id_tax_amount');
+    const totalField = document.getElementById('id_total');
+    const dueField = document.getElementById('id_due_amount');
+
+    if (subField) subField.value = subtotal.toFixed(2);
+    if (taxField) taxField.value = taxTotal.toFixed(2);
+    if (totalField) totalField.value = total.toFixed(2);
+    if (dueField) dueField.value = (total - paid).toFixed(2);
+  }
+
+  function bindRow(row) {
+    const productSelect = findRowInput(row, '-product');
+    if (!productSelect || productSelect.dataset.aquaBound === "1") return;
+    productSelect.dataset.aquaBound = "1";
+
+    productSelect.addEventListener('change', function() {
+      fillFromProduct(row);
+    });
+
+    ['-quantity', '-unit_price', '-discount_amount', '-tax_rate'].forEach(suffix => {
+      const field = findRowInput(row, suffix);
+      if (field && field.dataset.aquaTotalBound !== "1") {
+        field.dataset.aquaTotalBound = "1";
+        field.addEventListener('input', function() {
+          recalcRow(row);
+          recalcInvoice();
+        });
+      }
+    });
+
+    if (productSelect.value) {
+      const p = PRODUCTS[productSelect.value];
+      if (p) {
+        const priceField = findRowInput(row, '-unit_price');
+        if (priceField && parseFloat(priceField.value) === 0) {
+          fillFromProduct(row);
+        } else {
+          recalcRow(row);
+        }
+      }
+    }
+  }
+
+  function bindAll() {
+    document.querySelectorAll('tr.dynamic-lines, tr.form-row').forEach(bindRow);
+  }
+
+  document.addEventListener('DOMContentLoaded', function() {
+    bindAll();
+    recalcInvoice();
+
+    const discountField = document.getElementById('id_discount_amount');
+    if (discountField) discountField.addEventListener('input', recalcInvoice);
+  });
+
+  document.addEventListener('formset:added', function(event) {
+    if (event.target) bindRow(event.target);
+  });
+})();
+</script>
+{% endblock %}

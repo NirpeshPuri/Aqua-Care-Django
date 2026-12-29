@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  @page { size: A4; margin: 1.2cm; }
+  body { font-family: Helvetica, Arial, sans-serif; font-size: 11px; color: #111; }
+  .header { text-align: center; margin-bottom: 18px; }
+  .header h1 { margin: 0; font-size: 20px; }
+  .header p { margin: 2px 0; }
+  .meta { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
+  .meta td { padding: 3px 0; vertical-align: top; }
+  table.items { width: 100%; border-collapse: collapse; margin-top: 8px; }
+  table.items th, table.items td {
+    border: 1px solid #444; padding: 5px 6px; text-align: left;
+  }
+  table.items th { background: #efefef; }
+  .right { text-align: right; }
+  .totals { width: 45%; margin-left: 55%; border-collapse: collapse; margin-top: 8px; }
+  .totals td { padding: 4px 6px; }
+  .totals .label { text-align: right; font-weight: bold; }
+  .footer { margin-top: 24px; font-size: 10px; text-align: center; color: #555; }
+</style>
+</head>
+<body>
+  <div class="header">
+    <h1>{{ shop_name }}</h1>
+    <p>{{ shop_address }}</p>
+    <p>Phone: {{ shop_phone }} | PAN: {{ shop_pan }}</p>
+  </div>
+
+  <table class="meta">
+    <tr>
+      <td>
+        <strong>Invoice No:</strong> {{ invoice.invoice_no }}<br>
+        <strong>Date:</strong> {{ invoice.invoice_date }}<br>
+        <strong>Fiscal Year:</strong> {{ invoice.fiscal_year|default:"—" }}
+      </td>
+      <td class="right">
+        <strong>Bill To:</strong><br>
+        {{ invoice.customer_name_snapshot }}<br>
+        {{ invoice.customer_phone_snapshot }}<br>
+        {{ invoice.customer_address_snapshot|linebreaksbr }}
+      </td>
+    </tr>
+  </table>
+
+  <table class="items">
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>Product</th>
+        <th>Serial</th>
+        <th class="right">Qty</th>
+        <th class="right">Rate</th>
+        <th class="right">Disc</th>
+        <th class="right">Tax %</th>
+        <th class="right">Total</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for line in lines %}
+      <tr>
+        <td>{{ forloop.counter }}</td>
+        <td>{{ line.product_name_snapshot }}</td>
+        <td>{{ line.serial_number|default:"—" }}</td>
+        <td class="right">{{ line.quantity }}</td>
+        <td class="right">{{ line.unit_price }}</td>
+        <td class="right">{{ line.discount_amount }}</td>
+        <td class="right">{{ line.tax_rate }}</td>
+        <td class="right">{{ line.line_total }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <table class="totals">
+    <tr><td class="label">Subtotal:</td><td class="right">{{ invoice.subtotal }}</td></tr>
+    <tr><td class="label">Discount:</td><td class="right">{{ invoice.discount_amount }}</td></tr>
+    <tr><td class="label">Tax:</td><td class="right">{{ invoice.tax_amount }}</td></tr>
+    <tr><td class="label">Total:</td><td class="right"><strong>{{ invoice.total }}</strong></td></tr>
+    <tr><td class="label">Paid:</td><td class="right">{{ invoice.paid_amount }}</td></tr>
+    <tr><td class="label">Due:</td><td class="right">{{ invoice.due_amount }}</td></tr>
+  </table>
+
+  <p><strong>Amount in words:</strong> {{ invoice.amount_in_words|default:"—" }}</p>
+
+  <div class="footer">
+    Thank you for your business. Goods once sold are subject to our warranty terms.
+  </div>
+</body>
+</html>
